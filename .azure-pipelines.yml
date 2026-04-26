@@ -1,0 +1,57 @@
+trigger:
+  branches:
+    include:
+    - main
+
+pool:
+  vmImage: 'windows-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  testFilter: 'Category=Smoke'  # Change to Regression, Sanity, etc.
+
+steps:
+- task: UseDotNet@2
+  inputs:
+    packageType: 'sdk'
+    version: '8.x'
+
+- task: DotNetCoreCLI@2
+  displayName: 'Restore NuGet packages'
+  inputs:
+    command: 'restore'
+    projects: '**/*.csproj'
+
+- task: DotNetCoreCLI@2
+  displayName: 'Build project'
+  inputs:
+    command: 'build'
+    projects: '**/*.csproj'
+    arguments: '--configuration $(buildConfiguration)'
+
+- task: DotNetCoreCLI@2
+  displayName: 'Run tests'
+  inputs:
+    command: 'test'
+    projects: '**/*.csproj'
+    arguments: '--configuration $(buildConfiguration) --filter "$(testFilter)" --logger "trx;LogFileName=testresults.trx" --results-directory $(Agent.TempDirectory)/TestResults'
+    publishTestResults: false  # We'll publish manually
+
+- task: PublishTestResults@2
+  displayName: 'Publish test results'
+  inputs:
+    testResultsFiles: '**/*.trx'
+    testRunTitle: 'Selenium Tests'
+    searchFolder: '$(Agent.TempDirectory)/TestResults'
+
+- task: PublishBuildArtifacts@1
+  displayName: 'Publish logs and screenshots'
+  inputs:
+    pathtoPublish: 'Logs'
+    artifactName: 'Logs'
+
+- task: PublishBuildArtifacts@1
+  displayName: 'Publish screenshots'
+  inputs:
+    pathtoPublish: 'Screenshots'
+    artifactName: 'Screenshots'
